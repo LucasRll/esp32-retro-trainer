@@ -1,0 +1,13 @@
+{
+  "name": "esp32-retro-trainer-mock",
+  "private": true,
+  "description": "Mock ESP32 server for developing the web UI without hardware",
+  "type": "module",
+  "scripts": {
+    "mock": "node mock_server.mjs",
+    "mock:fast": "FAST=1 node mock_server.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,148 @@
+# ESP32 Retro Trainer
+
+Turns an **ESP32-S3** into a standalone smart-trainer computer with **virtual shifting** for FTMS trainers such as the **Van Rysel D500 with Zwift Cog**. The ESP32 talks Bluetooth to the trainer and serves a retro, green-on-black web app (vector 3D view, elevation profile, workouts) that runs in any browser – including Safari on iPhone and iPad.
+
+![Ride view on iPad](docs/ride-ipad.png)
+
+## Features
+
+- **Virtual shifting (24 gears)** for single-cog setups (Zwift Cog). Works without the Zwift app or Zwift protocol – only the open Bluetooth FTMS standard is used.
+- **Real routes**: enter start/destination (OpenStreetMap routing + elevation data) or import a **GPX** file. Routes are stored on the ESP32.
+- **Standard routes**: flat loop, rolling hills, alpine pass with switchbacks, wall sprints.
+- **Structured workouts** in ERG mode: warm-up, endurance, sweet spot, threshold, VO2max, pyramid, sprints, ramp test (relative to your FTP), intensity adjustable ±5 % steps.
+- **Free ride** with adjustable gradient.
+- **Retro vector 3D chase view** (wireframe terrain, glowing route, rider dot), elevation profile, minimap, HUD.
+- **Wi-Fi setup hotspot** (`Trainer-Setup`), reachable at `http://trainer.local`, firmware updates over Wi-Fi.
+- Everything runs on the ESP32 – no cloud, no app store.
+
+## How virtual shifting works
+
+The trainer is driven in ERG mode (FTMS *Set Target Power*). Four times per second the firmware:
+
+1. computes the virtual bike speed from cadence × gear ratio × wheel circumference,
+2. computes the power needed at that speed on the current gradient (rolling resistance, climbing, aerodynamic drag – using rider + bike weight),
+3. sends that power to the trainer as target (low-pass filtered).
+
+When you stop pedalling (or pedal slower than the bike is rolling) the bike freewheels and coasts realistically – downhill you speed up, uphill you slow down. A *difficulty* setting (0–100 %) scales the gradient like "trainer difficulty" in other apps.
+
+If a trainer does not support ERG but supports FTMS simulation, the firmware falls back to plain simulation mode (no virtual gears).
+
+## Hardware
+
+- ESP32-S3 dev board (any flash size ≥ 4 MB; tested layout uses 4 MB so it fits every board)
+- A FTMS smart trainer (Van Rysel D500, also most Wahoo, Elite, Tacx, JetBlack, … trainers)
+- USB-C cable for the first flash
+
+## Build & flash
+
+Requirements: [VS Code](https://code.visualstudio.com/) with the [PlatformIO](https://platformio.org/) extension (or the `pio` CLI).
+
+```bash
+git clone https://github.com/LucasRll/esp32-retro-trainer.git
+cd esp32-retro-trainer
+pio run -e esp32s3 -t upload      # first flash over USB
+pio device monitor                # optional serial log (115200 baud)
+```
+
+If the board is not detected: hold **BOOT**, press **RESET**, release **BOOT**, then upload again.
+
+The web app in `web/` is gzip-embedded into the firmware automatically at build time (`scripts/embed_web.py`), so a single upload is enough.
+
+**Updates over Wi-Fi** (after the first flash):
+
+```bash
+pio run -e esp32s3-ota -t upload  # uploads to trainer.local
+```
+
+or open *Setup → Firmware* in the web app and upload `firmware.bin`.
+
+Every push to `main` builds the firmware with GitHub Actions; the binaries are attached to the workflow run (artifact `firmware`) and to releases for `v*` tags:
+
+- `firmware.bin` – for OTA updates
+- `firmware-full.bin` – complete image for a first flash at offset `0x0` (e.g. with [ESP Web Tools](https://esphome.github.io/esp-web-tools/) or `esptool.py`)
+
+## First start
+
+1. Power the ESP32. It opens the Wi-Fi hotspot **`Trainer-Setup`**.
+2. Join it with your phone/iPad – the setup page opens (otherwise go to `http://192.168.4.1`).
+3. *Setup → Wi-Fi*: choose your network, enter the password, *Connect & restart*.
+4. Open **`http://trainer.local`** (or the IP shown in your router). On iPad/iPhone: *Share → Add to Home Screen* for a full-screen app.
+5. Pedal briefly to wake up the trainer. Close the Zwift app (a trainer accepts only one controlling app). The ESP32 connects to the first FTMS trainer it finds and remembers it. Use *Setup → Search* to pick a specific trainer.
+6. In *Setup* enter your weight, bike weight and FTP.
+
+## Using it
+
+| Screen | What it does |
+| --- | --- |
+| Routes | Ride a saved or standard route, create a route from start/destination, import GPX |
+| Training | Structured ERG workouts based on your FTP |
+| Free ride | Ride with a gradient you set yourself (`STEIGUNG +/-`) |
+| Ride view | `−`/`+` shift gears (keyboard: arrow keys), pause, end. In workouts `−`/`+` change the intensity |
+
+Route creation needs internet on the device running the browser (the ESP32 itself never goes online). It uses:
+
+- [Nominatim](https://nominatim.org/) for geocoding,
+- [FOSSGIS OSRM bike routing](https://routing.openstreetmap.de/) for the route,
+- [Open-Meteo Elevation API](https://open-meteo.com/en/docs/elevation-api) for elevation data (skipped if the GPX file already contains elevations).
+
+Please respect the usage policies of these free services (occasional personal use is fine).
+
+**Keeping the iPad awake:** browsers only allow the Wake Lock API over HTTPS. The app falls back to a tiny muted looping video, which works on iOS. If the screen still turns off, set *Settings → Display → Auto-Lock → Never* while riding.
+
+## Project layout
+
+```
+src/
+  main.cpp           setup/loop, command dispatch
+  ftms_client.*      BLE FTMS client (NimBLE): scan, connect, indoor bike data, control point
+  ride_engine.*      virtual gears, physics, routes, workouts, status JSON
+  route_profile.*    stream parser for stored routes (elevation profile)
+  web_server.*       REST API, WebSocket, OTA, embedded web app
+  wifi_setup.*       station mode, setup hotspot + captive portal, mDNS
+  settings.*         persistent settings (NVS)
+  commands.*         queue from the web server task to the main loop
+web/                 the web app (vanilla JS, no build step)
+scripts/embed_web.py embeds web/ into the firmware
+tools/mock_server.mjs  mock ESP32 for UI development
+```
+
+### API (short)
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/api/status` | live status (same JSON as the WebSocket) |
+| WS | `/ws` | live status 4×/s; commands `{"c":"shift","d":1}`, `{"c":"grade","d":0.5}`, `{"c":"bias","d":1}`, `{"c":"pause"}`, `{"c":"stop"}` |
+| GET/POST | `/api/settings` | rider/bike weight, FTP, wheel size, difficulty, start gear |
+| POST | `/api/trainer/scan`, `/api/trainer/connect`, `/api/trainer/forget` | trainer pairing |
+| GET | `/api/trainer/devices` | scan results |
+| GET/POST/DELETE | `/api/routes[?id=]` | list / upload / delete routes; files at `/routes/<id>.json` |
+| POST | `/api/ride/start` | `{"type":"free"}`, `{"type":"route","id":"…"}`, `{"type":"workout","name":"…","steps":[[sec,from%,to%],…]}` |
+| POST | `/api/ride/stop`, `/api/ride/pause` | |
+| GET/POST | `/api/wifi/scan`, `/api/wifi`, `/api/wifi/reset` | Wi-Fi setup |
+| POST | `/update` | firmware upload (multipart) |
+
+Route file format (`pts` must be the last key, x/y in metres east/north, e = elevation):
+
+```json
+{"v":1,"name":"MY ROUTE","src":"gpx","len":12345,"asc":321,"pts":[[0,0,210.5],[24.8,3.1,210.9]]}
+```
+
+## UI development without hardware
+
+```bash
+cd tools
+npm install
+npm run mock          # http://localhost:8080, simulated rider
+npm run mock:fast     # 10x speed
+```
+
+## Roadmap
+
+- Zwift Click / Play as handlebar shifter (BLE)
+- Home Assistant integration via MQTT
+- FIT export of rides (Strava upload)
+- Heart-rate strap support
+
+## Disclaimer
+
+Not affiliated with Zwift, Decathlon/Van Rysel or any trainer manufacturer. Use at your own risk.

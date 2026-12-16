@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+src/web_assets.h
+tools/node_modules/
+tools/.mockdata/
+__pycache__/
