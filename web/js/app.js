@@ -67,6 +67,16 @@ function trainerText(tr) {
   return t;
 }
 
+function clickText(ck) {
+  if (!ck) return "CLICK: ---";
+  if (ck.p) return "CLICK: SUCHE ... JETZT KNOPF AM CLICK DRÜCKEN";
+  if (!ck.k) return "CLICK: NICHT GEKOPPELT";
+  let t = `CLICK: ${ck.c}/${ck.k} VERBUNDEN`;
+  if (ck.b >= 0) t += ` · AKKU ${ck.b}%`;
+  if (ck.c < ck.k) t += " (KNOPF DRÜCKEN ZUM AUFWECKEN)";
+  return t;
+}
+
 function onStatus(st) {
   const prev = state.status;
   state.status = st;
@@ -79,7 +89,10 @@ function onStatus(st) {
   }
 
   if (state.screen === "home") renderHome();
-  if (state.screen === "setup") $("setup-trainer").textContent = trainerText(st.tr);
+  if (state.screen === "setup") {
+    $("setup-trainer").textContent = trainerText(st.tr);
+    $("setup-click").textContent = clickText(st.ck);
+  }
   if (state.screen === "ride") updateHud(st, prev);
 
   // Ride started from another device or after reload -> offer resume.
@@ -88,7 +101,7 @@ function onStatus(st) {
 
 function renderHome() {
   const st = state.status;
-  $("home-status").textContent = trainerText(st && st.tr);
+  $("home-status").textContent = trainerText(st && st.tr) + (st && st.ck && st.ck.k ? `  ·  CLICK ${st.ck.c}/${st.ck.k}` : "");
   $("btn-resume").classList.toggle("hidden", !(st && st.m !== "idle"));
   const i = state.info;
   $("home-foot").textContent = i ? `V${i.version} · ${i.ap ? "HOTSPOT " + i.ip : i.host + ".local · " + i.ip}` : "";
@@ -365,6 +378,7 @@ function updateHud(st) {
   $("h-speed").textContent = st.v.toFixed(1);
   $("h-time").textContent = fmtTime(st.el);
   $("h-dist").textContent = (st.d / 1000).toFixed(2);
+  $("h-click").textContent = st.ck && st.ck.k ? (st.ck.c ? "CLICK OK" : "CLICK SCHLÄFT") : "";
   $("c-pause").textContent = st.pa ? "WEITER" : "PAUSE";
   $("c-pause").classList.toggle("on", !!st.pa);
 
@@ -546,6 +560,7 @@ async function loadSetup() {
     $("set-gear").value = s.startGear;
   }
   $("setup-trainer").textContent = trainerText(state.status && state.status.tr);
+  $("setup-click").textContent = clickText(state.status && state.status.ck);
   try { state.info = await getJson("/api/info"); } catch { /* offline */ }
   const i = state.info;
   if (i) {
@@ -590,6 +605,22 @@ $("btn-scan").addEventListener("click", async () => {
     }
   }
   if (!list.querySelector(".item")) list.innerHTML = '<div class="dim">KEIN FTMS-TRAINER GEFUNDEN. TRETEN, DAMIT ER AUFWACHT, UND NOCHMAL SUCHEN.</div>';
+});
+
+$("btn-click-pair").addEventListener("click", async () => {
+  try {
+    await postJson("/api/click/pair");
+    $("setup-click").textContent = "CLICK: SUCHE ... JETZT KNOPF AM CLICK DRÜCKEN";
+  } catch (e) {
+    toast(`FEHLER: ${e.message}`);
+  }
+});
+
+$("btn-click-forget").addEventListener("click", async () => {
+  if (await confirmBox("GEKOPPELTE ZWIFT CLICKS VERGESSEN?")) {
+    await postJson("/api/click/forget");
+    toast("CLICK VERGESSEN");
+  }
 });
 
 $("btn-forget").addEventListener("click", async () => {

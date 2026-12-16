@@ -16,6 +16,8 @@ enum class CmdType : uint8_t {
   TrainerScan,
   TrainerConnect,  // s = address
   TrainerForget,
+  ClickPair,
+  ClickForget,
   ReloadSettings,
   Reboot,
 };

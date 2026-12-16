@@ -276,6 +276,16 @@ void begin() {
     sendOk(req);
   });
 
+  // Zwift Click
+  server.on("/api/click/pair", HTTP_POST, [](AsyncWebServerRequest* req) {
+    postCommand(CmdType::ClickPair);
+    sendOk(req);
+  });
+  server.on("/api/click/forget", HTTP_POST, [](AsyncWebServerRequest* req) {
+    postCommand(CmdType::ClickForget);
+    sendOk(req);
+  });
+
   // Routes
   server.on("/api/routes", HTTP_GET, listRoutes);
   server.on(

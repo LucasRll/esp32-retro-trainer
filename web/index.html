@@ -92,6 +92,15 @@
   </div>
   <div class="list" id="device-list"></div>
 
+  <h2>&gt; ZWIFT CLICK</h2>
+  <div class="status-line" id="setup-click">---</div>
+  <div class="dim small">KOPPELN DRÜCKEN, DANN AM CLICK EINEN KNOPF DRÜCKEN, BIS DIE LED BLINKT.
+  CLICK V2: RECHTS "+" UND "A" = SCHWERER, "Z" = LEICHTER, "Y" = PAUSE, LINKS "−" = LEICHTER.</div>
+  <div class="row gap">
+    <button class="btn" id="btn-click-pair">KOPPELN</button>
+    <button class="btn" id="btn-click-forget">VERGESSEN</button>
+  </div>
+
   <h2>&gt; FAHRER &amp; RAD</h2>
   <div class="grid2">
     <label>GEWICHT FAHRER (KG)<input id="set-rider" type="number" step="0.5" inputmode="decimal"></label>
@@ -133,6 +142,7 @@
       <div class="hud-big"><span id="h-power">0</span><small>W</small></div>
       <div class="hud-row"><span id="h-target">---</span></div>
       <div class="hud-row"><span id="h-cad">0</span> RPM · <span id="h-hr">--</span> BPM</div>
+      <div class="hud-row dim" id="h-click"></div>
     </div>
     <div class="hud-tr">
       <canvas id="minimap"></canvas>

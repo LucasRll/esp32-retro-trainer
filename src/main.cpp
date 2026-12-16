@@ -11,6 +11,7 @@
 #include "settings.h"
 #include "web_server.h"
 #include "wifi_setup.h"
+#include "zwift_click.h"
 
 #ifndef FW_VERSION
 #define FW_VERSION "dev"
@@ -44,6 +45,8 @@ static void handleCommand(const Command& c) {
       trainer.forget();
       settings.saveTrainer("", "");
       break;
+    case CmdType::ClickPair: zclick::startPairing(12); break;
+    case CmdType::ClickForget: zclick::forget(); break;
     case CmdType::ReloadSettings: {
       // keep runtime-only fields, reload the rest from NVS
       settings.load();
@@ -72,6 +75,7 @@ void setup() {
   ArduinoOTA.begin();
 
   trainer.begin(settings.trainerAddr, settings.trainerName, onTrainerConnected);
+  zclick::begin(settings.clickAddrs);
   ride.begin();
   web::begin();
 }
@@ -82,6 +86,7 @@ void loop() {
   wifi_setup::loop();
   ArduinoOTA.handle();
   trainer.loop();
+  zclick::loop();
   web::loop();
 
   Command c;

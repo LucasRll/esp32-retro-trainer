@@ -11,6 +11,7 @@ Turns an **ESP32-S3** into a standalone smart-trainer computer with **virtual sh
 - **Standard routes**: flat loop, rolling hills, alpine pass with switchbacks, wall sprints.
 - **Structured workouts** in ERG mode: warm-up, endurance, sweet spot, threshold, VO2max, pyramid, sprints, ramp test (relative to your FTP), intensity adjustable ±5 % steps.
 - **Free ride** with adjustable gradient.
+- **Zwift Click as handlebar shifter** (Click v1, Click v2, Zwift Ride) – connected directly to the ESP32, no Zwift app needed.
 - **Retro vector 3D chase view** (wireframe terrain, glowing route, rider dot), elevation profile, minimap, HUD.
 - **Wi-Fi setup hotspot** (`Trainer-Setup`), reachable at `http://trainer.local`, firmware updates over Wi-Fi.
 - Everything runs on the ESP32 – no cloud, no app store.
@@ -70,6 +71,19 @@ Every push to `main` builds the firmware with GitHub Actions; the binaries are a
 5. Pedal briefly to wake up the trainer. Close the Zwift app (a trainer accepts only one controlling app). The ESP32 connects to the first FTMS trainer it finds and remembers it. Use *Setup → Search* to pick a specific trainer.
 6. In *Setup* enter your weight, bike weight and FTP.
 
+## Zwift Click
+
+*Setup → Zwift Click → Pair*, then press a button on each Click until its LED blinks. Up to two controllers are remembered and reconnected automatically (press a button to wake a sleeping Click).
+
+| Controller | Harder | Easier | Pause |
+| --- | --- | --- | --- |
+| Click v1 | `+` | `−` | – |
+| Click v2 / Zwift Ride | right `+`/shift, `A` | left `−`/shift, `Z` | `Y` |
+
+Holding a shift button repeats the shift. In ERG workouts the shifters change the intensity (±5 % steps).
+
+The Zwift controller protocol is proprietary. This firmware uses the unencrypted mode documented by community reverse engineering (handshake `RideOn` on the sync RX characteristic, button state as protobuf on the async characteristic). Known limitation: on recent firmware Zwift locks the **left Click v2 puck** to its own app. If it does not respond, the right puck alone covers both directions (`+`/`A` harder, `Z` easier). A Zwift firmware update may change the protocol at any time; the on-screen buttons always work.
+
 ## Using it
 
 | Screen | What it does |
@@ -95,6 +109,7 @@ Please respect the usage policies of these free services (occasional personal us
 src/
   main.cpp           setup/loop, command dispatch
   ftms_client.*      BLE FTMS client (NimBLE): scan, connect, indoor bike data, control point
+  zwift_click.*      Zwift Click / Ride controllers as shifters
   ride_engine.*      virtual gears, physics, routes, workouts, status JSON
   route_profile.*    stream parser for stored routes (elevation profile)
   web_server.*       REST API, WebSocket, OTA, embedded web app
@@ -118,6 +133,7 @@ tools/mock_server.mjs  mock ESP32 for UI development
 | GET/POST/DELETE | `/api/routes[?id=]` | list / upload / delete routes; files at `/routes/<id>.json` |
 | POST | `/api/ride/start` | `{"type":"free"}`, `{"type":"route","id":"…"}`, `{"type":"workout","name":"…","steps":[[sec,from%,to%],…]}` |
 | POST | `/api/ride/stop`, `/api/ride/pause` | |
+| POST | `/api/click/pair`, `/api/click/forget` | Zwift Click pairing |
 | GET/POST | `/api/wifi/scan`, `/api/wifi`, `/api/wifi/reset` | Wi-Fi setup |
 | POST | `/update` | firmware upload (multipart) |
 
@@ -138,7 +154,7 @@ npm run mock:fast     # 10x speed
 
 ## Roadmap
 
-- Zwift Click / Play as handlebar shifter (BLE)
+- Zwift Play controllers
 - Home Assistant integration via MQTT
 - FIT export of rides (Strava upload)
 - Heart-rate strap support

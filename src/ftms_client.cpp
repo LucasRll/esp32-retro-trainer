@@ -1,5 +1,6 @@
 #include "ftms_client.h"
 #include <NimBLEDevice.h>
+#include "zwift_click.h"
 
 FtmsClient trainer;
 
@@ -96,6 +97,7 @@ void onMachineStatus(NimBLERemoteCharacteristic*, uint8_t* d, size_t n, bool) {
 
 class ScanCallbacks : public NimBLEAdvertisedDeviceCallbacks {
   void onResult(NimBLEAdvertisedDevice* dev) override {
+    zclick::onAdvertised(dev);
     if (!dev->isAdvertisingService(UUID_FTMS)) return;
     String addr = String(dev->getAddress().toString().c_str()) + "|" + String(dev->getAddress().getType());
     String name = dev->haveName() ? String(dev->getName().c_str()) : String("FTMS Trainer");

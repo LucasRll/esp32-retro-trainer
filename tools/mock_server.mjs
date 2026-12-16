@@ -29,6 +29,7 @@ const ride = {
   steps: [], wi: 0, ws: 0, bias: 0, en: 0, err: "",
 };
 const rider = { cad: 0, power: 0, hr: 0 };
+const click = { c: 0, k: 0, pairUntil: 0 };
 
 function loadRoute(id) {
   const txt = fs.readFileSync(path.join(DATA, "routes", `${id}.json`), "utf8");
@@ -118,6 +119,7 @@ function tick() {
 function status() {
   const st = {
     t: "st", tr: { s: "ready", n: settings.trainerName, pw: 1, sim: 1 },
+    ck: { c: click.c, k: click.k, p: Date.now() < click.pairUntil ? 1 : 0, b: click.c ? 84 : -1 },
     m: ride.mode, pa: ride.paused ? 1 : 0, fin: ride.fin ? 1 : 0,
     el: +ride.el.toFixed(1), d: +ride.d.toFixed(1), v: +(ride.v * 3.6).toFixed(2),
     p: rider.power, c: Math.round(rider.cad), hr: rider.hr, g: ride.gear, gr: +ride.grade.toFixed(1),
@@ -135,7 +137,10 @@ function status() {
 
 function command(c) {
   switch (c.c) {
-    case "shift": ride.gear = Math.max(1, Math.min(24, ride.gear + (c.d > 0 ? 1 : -1))); break;
+    case "shift":
+      if (ride.mode === "workout") ride.bias = Math.max(-6, Math.min(6, ride.bias + (c.d > 0 ? 1 : -1)));
+      else ride.gear = Math.max(1, Math.min(24, ride.gear + (c.d > 0 ? 1 : -1)));
+      break;
     case "gear": ride.gear = Math.max(1, Math.min(24, c.v)); break;
     case "grade": ride.freeGrade = Math.max(-10, Math.min(20, Math.round((ride.freeGrade + c.d) * 2) / 2)); break;
     case "bias": ride.bias = Math.max(-6, Math.min(6, ride.bias + (c.d > 0 ? 1 : -1))); break;
@@ -163,6 +168,12 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/settings" && req.method === "GET") return json(res, settings);
     if (p === "/api/settings") { Object.assign(settings, JSON.parse(await body(req))); return json(res, { ok: true }); }
     if (p === "/api/trainer/scan" || p === "/api/trainer/forget" || p === "/api/reboot") return json(res, { ok: true });
+    if (p === "/api/click/pair") {
+      click.pairUntil = Date.now() + 4000;
+      setTimeout(() => { click.c = 2; click.k = 2; }, 3000);
+      return json(res, { ok: true });
+    }
+    if (p === "/api/click/forget") { click.c = 0; click.k = 0; return json(res, { ok: true }); }
     if (p === "/api/trainer/devices") return json(res, [{ name: "VAN RYSEL D500", address: "aa:bb:cc:dd:ee:ff|1", rssi: -61 }]);
     if (p === "/api/trainer/connect") return json(res, { ok: true });
     if (p === "/api/wifi/scan") return json(res, { scanning: false, networks: [{ ssid: "Heimnetz", rssi: -50, open: false }, { ssid: "Nachbar", rssi: -80, open: false }] });

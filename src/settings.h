@@ -16,12 +16,14 @@ struct Settings {
   String wifiSsid;
   String wifiPass;
   String hostname = "trainer";
+  String clickAddrs;          // saved Zwift Click controllers "addr|type;addr|type"
 
   void load();
   void save();
   void saveTrainer(const String& addr, const String& name);
   void saveWifi(const String& ssid, const String& pass);
   void clearWifi();
+  void saveClicks(const String& addrs);
 };
 
 extern Settings settings;

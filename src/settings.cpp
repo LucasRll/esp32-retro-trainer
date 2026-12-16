@@ -21,6 +21,7 @@ void Settings::load() {
   wifiSsid = p.getString("ssid", "");
   wifiPass = p.getString("pass", "");
   hostname = p.getString("host", hostname);
+  clickAddrs = p.getString("clicks", "");
   p.end();
   if (startGear < 1 || startGear > 24) startGear = 12;
 }
@@ -61,3 +62,11 @@ void Settings::saveWifi(const String& ssid, const String& pass) {
 }
 
 void Settings::clearWifi() { saveWifi("", ""); }
+
+void Settings::saveClicks(const String& addrs) {
+  clickAddrs = addrs;
+  Preferences p;
+  p.begin(NS, false);
+  p.putString("clicks", addrs);
+  p.end();
+}

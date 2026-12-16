@@ -4,6 +4,7 @@
 #include <math.h>
 #include "ftms_client.h"
 #include "settings.h"
+#include "zwift_click.h"
 
 RideEngine ride;
 
@@ -149,7 +150,11 @@ void RideEngine::togglePause() {
   lastSentTarget_ = -1;
 }
 
-void RideEngine::shift(int direction) { setGear(gear_ + (direction > 0 ? 1 : -1)); }
+void RideEngine::shift(int direction) {
+  // In ERG workouts the shifters change the intensity instead.
+  if (mode_ == RideMode::Workout) adjustBias(direction);
+  else setGear(gear_ + (direction > 0 ? 1 : -1));
+}
 
 void RideEngine::setGear(int gear) { gear_ = constrain(gear, 1, GEAR_COUNT); }
 
@@ -271,6 +276,9 @@ String RideEngine::statusJson() {
   appendEscaped(s, trainer.name());
   snprintf(buf, sizeof(buf), "\",\"pw\":%d,\"sim\":%d},", trainer.supportsPower(), trainer.supportsSim());
   s += buf;
+  s += "\"ck\":";
+  s += zclick::statusJson();
+  s += ",";
   snprintf(buf, sizeof(buf),
            "\"m\":\"%s\",\"pa\":%d,\"fin\":%d,\"el\":%.1f,\"d\":%.1f,\"v\":%.2f,\"p\":%d,\"c\":%.0f,\"hr\":%u,",
            modeName(mode_), paused_, finished_, elapsed_, distance_, speed_ * 3.6f, power_, cadence_, heartRate_);
