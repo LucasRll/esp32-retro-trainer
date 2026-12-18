@@ -13,6 +13,15 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - env: esp32s3        # ESP32-S3 N16R8 (default)
+            flash: 16MB
+            suffix: ""
+          - env: esp32s3-4mb    # any ESP32-S3 with >= 4 MB flash
+            flash: 4MB
+            suffix: "-4mb"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,21 +36,21 @@ jobs:
       - name: Install PlatformIO
         run: pip install platformio
       - name: Build
-        run: pio run -e esp32s3
+        run: pio run -e ${{ matrix.env }}
       - name: Collect binaries
         run: |
           mkdir -p dist
-          B=.pio/build/esp32s3
-          cp $B/firmware.bin dist/firmware.bin
+          B=.pio/build/${{ matrix.env }}
+          cp $B/firmware.bin dist/firmware${{ matrix.suffix }}.bin
           # full image for the first USB flash (bootloader + partitions + app)
           python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s3 merge_bin \
-            -o dist/firmware-full.bin --flash_mode dio --flash_size 4MB \
+            -o dist/firmware${{ matrix.suffix }}-full.bin --flash_mode dio --flash_size ${{ matrix.flash }} \
             0x0 $B/bootloader.bin 0x8000 $B/partitions.bin \
             0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
             0x10000 $B/firmware.bin
       - uses: actions/upload-artifact@v4
         with:
-          name: firmware
+          name: firmware${{ matrix.suffix }}
           path: dist/*.bin
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')

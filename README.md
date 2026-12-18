@@ -31,7 +31,7 @@ If a trainer does not support ERG but supports FTMS simulation, the firmware fal
 
 ## Hardware
 
-- ESP32-S3 dev board (any flash size ≥ 4 MB; tested layout uses 4 MB so it fits every board)
+- ESP32-S3 dev board. Default build: **ESP32-S3 N16R8** (16 MB flash, 8 MB PSRAM). For other boards with ≥ 4 MB flash use the `esp32s3-4mb` environment.
 - A FTMS smart trainer (Van Rysel D500, also most Wahoo, Elite, Tacx, JetBlack, … trainers)
 - USB-C cable for the first flash
 
@@ -42,7 +42,8 @@ Requirements: [VS Code](https://code.visualstudio.com/) with the [PlatformIO](ht
 ```bash
 git clone https://github.com/LucasRll/esp32-retro-trainer.git
 cd esp32-retro-trainer
-pio run -e esp32s3 -t upload      # first flash over USB
+pio run -e esp32s3 -t upload      # first flash over USB (N16R8)
+# pio run -e esp32s3-4mb -t upload  # other ESP32-S3 boards
 pio device monitor                # optional serial log (115200 baud)
 ```
 
@@ -60,8 +61,12 @@ or open *Setup → Firmware* in the web app and upload `firmware.bin`.
 
 Every push to `main` builds the firmware with GitHub Actions; the binaries are attached to the workflow run (artifact `firmware`) and to releases for `v*` tags:
 
-- `firmware.bin` – for OTA updates
-- `firmware-full.bin` – complete image for a first flash at offset `0x0` (e.g. with [ESP Web Tools](https://esphome.github.io/esp-web-tools/) or `esptool.py`)
+- `firmware.bin` / `firmware-full.bin` – N16R8 (16 MB)
+- `firmware-4mb.bin` / `firmware-4mb-full.bin` – generic 4 MB boards
+
+`firmware*.bin` is for OTA updates, `*-full.bin` is the complete image for a first flash at offset `0x0` (e.g. with [ESP Web Tools](https://esphome.github.io/esp-web-tools/) or `esptool.py`).
+
+**Partition layout (N16R8):** two 4 MB app slots for OTA updates and ~7.9 MB LittleFS for routes and up to 100 recorded rides (`partitions_16MB.csv`). Changing the partition layout requires one flash over USB; OTA cannot change it, and stored routes/rides are lost when switching.
 
 ## First start
 
@@ -74,7 +79,7 @@ Every push to `main` builds the firmware with GitHub Actions; the binaries are a
 
 ## Ride recording & export
 
-Every ride (route, workout, free ride) is recorded at 1 Hz on the ESP32 (`/rides/<start>.bin`, ~86 KB per hour). Rides shorter than 30 s are discarded; the oldest rides are deleted automatically when storage runs low (max. 30 rides).
+Every ride (route, workout, free ride) is recorded at 1 Hz on the ESP32 (`/rides/<start>.bin`, ~86 KB per hour). Rides shorter than 30 s are discarded; the oldest rides are deleted automatically when storage runs low (max. 100 rides on N16R8, 30 on 4 MB boards).
 
 *Menu → Rides* lists all recordings; **FIT** downloads a FIT activity file, generated in the browser. After a ride, the summary screen offers the export directly.
 

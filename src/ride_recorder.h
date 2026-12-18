@@ -36,7 +36,11 @@ static_assert(sizeof(RideSample) == 24, "sample size");
 class RideRecorder {
  public:
   static constexpr int32_t NO_POS = 0x7FFFFFFF;
-  static constexpr size_t MAX_RIDES = 30;
+#ifdef MAX_RIDES
+  static constexpr size_t MAX_RIDE_FILES = MAX_RIDES;
+#else
+  static constexpr size_t MAX_RIDE_FILES = 30;
+#endif
   static constexpr size_t MIN_FREE_BYTES = 250 * 1024;
 
   bool start(const String& name, uint8_t mode, bool hasGps, uint32_t startUnix);

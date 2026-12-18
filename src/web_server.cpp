@@ -274,6 +274,8 @@ void begin() {
     d["ssid"] = settings.wifiSsid;
     d["rssi"] = WiFi.RSSI();
     d["heap"] = ESP.getFreeHeap();
+    d["psram"] = ESP.getPsramSize();
+    d["flash"] = ESP.getFlashChipSize();
     d["fsUsed"] = LittleFS.usedBytes();
     d["fsTotal"] = LittleFS.totalBytes();
     sendJson(req, d);

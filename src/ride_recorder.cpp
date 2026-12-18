@@ -6,7 +6,7 @@
 RideRecorder recorder;
 
 // Deletes the oldest rides until there is enough free space and at most
-// MAX_RIDES - 1 rides are left.
+// MAX_RIDE_FILES - 1 rides are left.
 void RideRecorder::makeRoom() {
   std::vector<String> files;
   File dir = LittleFS.open("/rides");
@@ -21,7 +21,7 @@ void RideRecorder::makeRoom() {
   std::sort(files.begin(), files.end(), [](const String& a, const String& b) { return a < b; });
   size_t i = 0;
   while (i < files.size() &&
-         (files.size() - i >= MAX_RIDES || LittleFS.totalBytes() - LittleFS.usedBytes() < MIN_FREE_BYTES)) {
+         (files.size() - i >= MAX_RIDE_FILES || LittleFS.totalBytes() - LittleFS.usedBytes() < MIN_FREE_BYTES)) {
     LittleFS.remove("/rides/" + files[i]);
     Serial.printf("[Rec] deleted old ride %s\n", files[i].c_str());
     i++;

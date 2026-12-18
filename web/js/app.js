@@ -627,7 +627,8 @@ async function loadSetup() {
   const i = state.info;
   if (i) {
     $("wifi-status").textContent = i.ap ? `HOTSPOT AKTIV (${i.ip}) - BITTE HEIMNETZ EINTRAGEN` : `VERBUNDEN MIT ${i.ssid} · ${i.ip} · ${i.rssi} DBM`;
-    $("fw-info").textContent = `VERSION ${i.version} · SPEICHER ROUTEN ${Math.round(i.fsUsed / 1024)}/${Math.round(i.fsTotal / 1024)} KB`;
+    const mb = (b) => Math.round((b || 0) / 1048576);
+    $("fw-info").textContent = `VERSION ${i.version} · FLASH ${mb(i.flash)} MB · PSRAM ${mb(i.psram)} MB · SPEICHER ${Math.round(i.fsUsed / 1024)}/${Math.round(i.fsTotal / 1024)} KB`;
     if (i.ssid) $("in-ssid").value = i.ssid;
   }
 }
