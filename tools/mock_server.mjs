@@ -31,6 +31,8 @@ const ride = {
 };
 const rider = { cad: 0, power: 0, hr: 0 };
 const click = { c: 0, k: 0, pairUntil: 0 };
+const stravaMock = { cfg: 0, con: 0, cid: "", ath: "", auto: 1, busy: "", msg: "" };
+const stravaRides = {};
 
 function loadRoute(id) {
   const txt = fs.readFileSync(path.join(DATA, "routes", `${id}.json`), "utf8");
@@ -248,6 +250,17 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(fs.readFileSync(f));
     }
+    if (p === "/api/strava") return json(res, stravaMock);
+    if (p === "/api/strava/config") { const b = JSON.parse(await body(req)); Object.assign(stravaMock, { cid: b.clientId, cfg: 1, auto: b.auto ? 1 : 0 }); return json(res, { ok: true }); }
+    if (p === "/strava/callback") { Object.assign(stravaMock, { con: 1, ath: "Lucas Rolle", msg: "Verbunden als Lucas Rolle" }); res.writeHead(302, { Location: "/?strava=ok" }); return res.end(); }
+    if (p === "/api/strava/code") { Object.assign(stravaMock, { con: 1, ath: "Lucas Rolle" }); return json(res, { ok: true }); }
+    if (p === "/api/strava/disconnect") { Object.assign(stravaMock, { con: 0, ath: "", msg: "Getrennt" }); return json(res, { ok: true }); }
+    if (p === "/api/strava/upload") {
+      const id = url.searchParams.get("id");
+      stravaMock.busy = id;
+      setTimeout(() => { stravaMock.busy = ""; stravaRides[id] = { s: "ok", a: "123456" }; stravaMock.msg = "Letzte Fahrt hochgeladen"; }, 3000);
+      return json(res, { ok: true });
+    }
     if (p === "/api/rides" && req.method === "GET") {
       const list = fs.readdirSync(path.join(DATA, "rides")).filter((f) => f.endsWith(".bin")).map((f) => {
         const buf = fs.readFileSync(path.join(DATA, "rides", f));
@@ -255,7 +268,8 @@ const server = http.createServer(async (req, res) => {
         const last = n ? 64 + (n - 1) * 24 : -1;
         const nameRaw = buf.subarray(12, 60);
         const z = nameRaw.indexOf(0);
-        return { id: f.slice(0, -4), name: nameRaw.subarray(0, z < 0 ? 48 : z).toString("utf8"), mode: buf[5], gps: buf[6], start: buf.readUInt32LE(8), dur: last >= 0 ? buf.readUInt32LE(last) : 0, dist: last >= 0 ? Math.round(buf.readUInt32LE(last + 12) / 100) : 0, n, size: buf.length };
+        const sid = f.slice(0, -4);
+        return { strava: stravaRides[sid], id: f.slice(0, -4), name: nameRaw.subarray(0, z < 0 ? 48 : z).toString("utf8"), mode: buf[5], gps: buf[6], start: buf.readUInt32LE(8), dur: last >= 0 ? buf.readUInt32LE(last) : 0, dist: last >= 0 ? Math.round(buf.readUInt32LE(last + 12) / 100) : 0, n, size: buf.length };
       });
       return json(res, list);
     }

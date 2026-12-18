@@ -11,6 +11,19 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: FIT encoder unit test
+        run: |
+          pip install garmin-fit-sdk
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/fit_host_test.cpp src/fit_encoder.cpp -o fittest
+          python test/validate_fit.py ./fittest
+
   build:
     runs-on: ubuntu-latest
     strategy:

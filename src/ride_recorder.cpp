@@ -2,6 +2,7 @@
 #include <LittleFS.h>
 #include <vector>
 #include <algorithm>
+#include "strava.h"
 
 RideRecorder recorder;
 
@@ -23,6 +24,7 @@ void RideRecorder::makeRoom() {
   while (i < files.size() &&
          (files.size() - i >= MAX_RIDE_FILES || LittleFS.totalBytes() - LittleFS.usedBytes() < MIN_FREE_BYTES)) {
     LittleFS.remove("/rides/" + files[i]);
+    LittleFS.remove("/rides/" + files[i].substring(0, files[i].length() - 4) + ".st");
     Serial.printf("[Rec] deleted old ride %s\n", files[i].c_str());
     i++;
   }
@@ -61,6 +63,7 @@ bool RideRecorder::start(const String& name, uint8_t mode, bool hasGps, uint32_t
   f.close();
 
   startMs_ = millis();
+  startUnix_ = startUnix;
   count_ = 0;
   active_ = true;
   Serial.printf("[Rec] recording %s\n", path_.c_str());
@@ -97,5 +100,6 @@ void RideRecorder::finish() {
   } else {
     Serial.printf("[Rec] saved %s (%u samples)\n", path_.c_str(),
                   (unsigned)((size - sizeof(RideFileHeader)) / sizeof(RideSample)));
+    strava::onRideSaved(id_, startUnix_);
   }
 }

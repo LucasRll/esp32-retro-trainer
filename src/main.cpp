@@ -12,6 +12,7 @@
 #include "web_server.h"
 #include "wifi_setup.h"
 #include "zwift_click.h"
+#include "strava.h"
 
 #ifndef FW_VERSION
 #define FW_VERSION "dev"
@@ -74,6 +75,7 @@ void setup() {
 
   commandsBegin();
   wifi_setup::begin();
+  strava::begin();
 
   ArduinoOTA.setHostname(settings.hostname.c_str());
   ArduinoOTA.begin();

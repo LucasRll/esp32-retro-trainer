@@ -514,13 +514,132 @@ async function finishRide() {
     if (r && r.kind === "route") lines.push(`ANSTIEG     ${st.asc} HM`);
     $("sum-text").textContent = lines.join("\n");
   }
+  $("sum-strava").textContent = "";
   show("summary");
+  const sv = await loadStrava();
+  if (sv && sv.con && sv.auto) {
+    $("sum-strava").textContent = "STRAVA: WIRD AUTOMATISCH HOCHGELADEN ...";
+    setTimeout(async () => {
+      const s2 = await loadStrava();
+      if (state.screen === "summary" && s2) $("sum-strava").textContent = stravaText(s2);
+    }, 15000);
+  }
 }
 $("btn-sum-home").addEventListener("click", () => show("home"));
 $("btn-sum-fit").addEventListener("click", () => {
   if (state.lastRideId) exportRide(state.lastRideId);
   else toast("KEINE AUFZEICHNUNG");
 });
+
+// ------------------------------------------------------------ strava
+let stravaState = null;
+
+function stravaText(s) {
+  if (!s) return "STRAVA: ---";
+  if (!s.cfg) return "STRAVA: NICHT EINGERICHTET";
+  if (!s.con) return "STRAVA: NICHT VERBUNDEN" + (s.msg ? ` · ${s.msg.toUpperCase()}` : "");
+  let t = `STRAVA: VERBUNDEN${s.ath ? " ALS " + s.ath.toUpperCase() : ""}`;
+  if (s.busy) t += " · LÄDT HOCH ...";
+  else if (s.msg && !/^verbunden/i.test(s.msg)) t += ` · ${s.msg.toUpperCase()}`;
+  return t;
+}
+
+async function loadStrava() {
+  try { stravaState = await getJson("/api/strava"); } catch { stravaState = null; }
+  return stravaState;
+}
+
+function stravaAuthUrl(redirectHost) {
+  const s = stravaState;
+  const redirect = `http://${redirectHost}/strava/callback`;
+  return `https://www.strava.com/oauth/authorize?client_id=${encodeURIComponent(s.cid)}&response_type=code` +
+    `&redirect_uri=${encodeURIComponent(redirect)}&approval_prompt=auto&scope=activity:write`;
+}
+
+async function renderStravaSetup() {
+  const s = await loadStrava();
+  $("strava-status").textContent = stravaText(s);
+  $("strava-domain").textContent = location.hostname;
+  if (s) {
+    if (document.activeElement !== $("strava-cid")) $("strava-cid").value = s.cid || "";
+    $("strava-auto").checked = !!s.auto;
+    $("btn-strava-connect").disabled = !s.cfg;
+    $("btn-strava-disconnect").disabled = !s.con;
+  }
+}
+
+$("btn-strava-save").addEventListener("click", async () => {
+  try {
+    await postJson("/api/strava/config", {
+      clientId: $("strava-cid").value.trim(),
+      clientSecret: $("strava-secret").value.trim(),
+      auto: $("strava-auto").checked,
+    });
+    $("strava-secret").value = "";
+    toast("STRAVA-DATEN GESPEICHERT");
+    renderStravaSetup();
+  } catch (e) {
+    toast(`FEHLER: ${e.message}`);
+  }
+});
+
+$("btn-strava-connect").addEventListener("click", async () => {
+  await loadStrava();
+  if (!stravaState || !stravaState.cfg) { toast("ERST CLIENT-ID UND SECRET SPEICHERN"); return; }
+  location.href = stravaAuthUrl(location.host);
+});
+
+$("btn-strava-connect-lh").addEventListener("click", async () => {
+  await loadStrava();
+  if (!stravaState || !stravaState.cfg) { toast("ERST CLIENT-ID UND SECRET SPEICHERN"); return; }
+  window.open(stravaAuthUrl("localhost"), "_blank");
+});
+
+$("btn-strava-code").addEventListener("click", async () => {
+  try {
+    await postJson("/api/strava/code", { code: $("strava-code").value.trim() });
+    $("strava-code").value = "";
+    toast("CODE WIRD EINGELÖST ...");
+    pollStrava();
+  } catch (e) {
+    toast(`FEHLER: ${e.message}`);
+  }
+});
+
+$("btn-strava-disconnect").addEventListener("click", async () => {
+  if (!(await confirmBox("STRAVA TRENNEN? (ZUGRIFF AUCH AUF STRAVA.COM/SETTINGS/APPS ENTZIEHEN)"))) return;
+  await postJson("/api/strava/disconnect").catch(() => {});
+  renderStravaSetup();
+});
+
+// Poll the connection state for a while after the OAuth redirect.
+async function pollStrava() {
+  for (let i = 0; i < 15; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const s = await loadStrava();
+    if (state.screen === "setup") $("strava-status").textContent = stravaText(s);
+    if (s && s.con && s.ath) { toast(`STRAVA VERBUNDEN: ${s.ath.toUpperCase()}`, 4000); return; }
+  }
+}
+
+async function uploadToStrava(id) {
+  try {
+    await postJson(`/api/strava/upload?id=${encodeURIComponent(id)}`);
+    toast("WIRD ZU STRAVA HOCHGELADEN ...");
+    setTimeout(() => { if (state.screen === "rides") loadRides(); }, 6000);
+    setTimeout(() => { if (state.screen === "rides") loadRides(); }, 20000);
+  } catch (e) {
+    toast(`FEHLER: ${e.message}`);
+  }
+}
+
+function stravaRideText(r) {
+  const s = r.strava;
+  if (!s) return "";
+  if (s.s === "ok") return " · STRAVA ✓";
+  if (s.s === "dup") return " · SCHON AUF STRAVA";
+  return ` · STRAVA FEHLER: ${(s.m || "").toUpperCase()}`;
+}
 
 // ------------------------------------------------------------ recorded rides
 async function exportRide(id) {
@@ -555,6 +674,9 @@ async function loadRides() {
   }
   list.innerHTML = "";
   const live = state.status && state.status.m !== "idle" ? state.status.ri : null;
+  const sv = await loadStrava();
+  $("rides-strava").textContent = stravaText(sv);
+  const stravaOn = sv && sv.con;
   for (const r of rides.sort((a, b) => (b.start || 0) - (a.start || 0) || (a.id < b.id ? 1 : -1))) {
     const d = r.start > 1600000000 ? new Date(r.start * 1000) : null;
     const when = d ? d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "DATUM UNBEKANNT";
@@ -563,9 +685,14 @@ async function loadRides() {
     el.className = "item";
     const recording = r.id === live;
     el.innerHTML = `<div class="t">${esc(r.name || kind)}</div>
-      <div class="acts">${recording ? '<span class="dim">LÄUFT</span>' : '<button class="btn" data-a="fit">FIT</button><button class="btn danger" data-a="del">X</button>'}</div>
-      <div class="s">${when} · ${fmtTime(r.dur)} · ${(r.dist / 1000).toFixed(1)} KM · ${kind}${r.gps ? " · MIT KARTE" : ""}</div>`;
+      <div class="acts">${recording ? '<span class="dim">LÄUFT</span>' : `${stravaOn ? '<button class="btn" data-a="strava">STRAVA</button>' : ""}<button class="btn" data-a="fit">FIT</button><button class="btn danger" data-a="del">X</button>`}</div>
+      <div class="s">${when} · ${fmtTime(r.dur)} · ${(r.dist / 1000).toFixed(1)} KM · ${kind}${r.gps ? " · MIT KARTE" : ""}${sv && sv.busy === r.id ? " · LÄDT HOCH ..." : esc(stravaRideText(r))}</div>`;
     if (!recording) {
+      const sb = el.querySelector('[data-a="strava"]');
+      if (sb) sb.onclick = async () => {
+        if (r.strava && r.strava.s === "ok" && !(await confirmBox("SCHON HOCHGELADEN. NOCHMAL HOCHLADEN?"))) return;
+        uploadToStrava(r.id);
+      };
       el.querySelector('[data-a="fit"]').onclick = () => exportRide(r.id);
       el.querySelector('[data-a="del"]').onclick = async () => {
         if (!(await confirmBox(`FAHRT VOM ${when} LÖSCHEN?`))) return;
@@ -623,6 +750,7 @@ async function loadSetup() {
   }
   $("setup-trainer").textContent = trainerText(state.status && state.status.tr);
   $("setup-click").textContent = clickText(state.status && state.status.ck);
+  renderStravaSetup();
   try { state.info = await getJson("/api/info"); } catch { /* offline */ }
   const i = state.info;
   if (i) {
@@ -760,5 +888,14 @@ $("fw-file").addEventListener("change", (ev) => {
   renderHome();
   if (state.info && state.info.ap) {
     toast("HOTSPOT-MODUS: BITTE IM SETUP DAS WLAN EINTRAGEN", 6000);
+  }
+  // back from the Strava authorization page
+  const sp = new URLSearchParams(location.search).get("strava");
+  if (sp) {
+    history.replaceState(null, "", "/");
+    show("setup");
+    if (sp === "ok") { toast("STRAVA: VERBINDE ...", 3000); pollStrava(); }
+    else if (sp === "scope") toast("BITTE BEIM VERBINDEN DAS HOCHLADEN VON AKTIVITÄTEN ERLAUBEN", 6000);
+    else toast("STRAVA-ZUGRIFF ABGELEHNT", 4000);
   }
 })();

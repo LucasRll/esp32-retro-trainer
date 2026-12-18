@@ -7,6 +7,7 @@
 #include <WiFi.h>
 #include "commands.h"
 #include "ride_recorder.h"
+#include "strava.h"
 #include "ftms_client.h"
 #include "settings.h"
 #include "web_assets.h"
@@ -166,6 +167,11 @@ static void listRides(AsyncWebServerRequest* req) {
       o["dist"] = last.distCm / 100;
       o["n"] = samples;
       o["size"] = size;
+      const String st = strava::rideStatusJson(o["id"].as<String>());
+      if (st.length()) {
+        JsonDocument sd;
+        if (!deserializeJson(sd, st)) o["strava"] = sd;
+      }
     }
   }
   sendJson(req, doc);
@@ -323,9 +329,60 @@ void begin() {
     if (!validId(id)) { sendError(req, 400, "invalid id"); return; }
     if (recorder.active() && recorder.id() == id) { sendError(req, 409, "ride is being recorded"); return; }
     LittleFS.remove("/rides/" + id + ".bin");
+    LittleFS.remove("/rides/" + id + ".st");
     sendOk(req);
   });
   server.serveStatic("/rides/", LittleFS, "/rides/").setCacheControl("no-cache");
+
+  // Strava
+  server.on("/api/strava", HTTP_GET, [](AsyncWebServerRequest* req) {
+    req->send(200, "application/json", strava::statusJson());
+  });
+  addJsonPost("/api/strava/config", [](AsyncWebServerRequest* req, JsonVariant& json) {
+    const String cid = json["clientId"] | "";
+    const String sec = json["clientSecret"] | "";
+    if (cid.isEmpty()) { sendError(req, 400, "client id missing"); return; }
+    strava::setConfig(cid, sec, json["auto"] | true);
+    sendOk(req);
+  });
+  addJsonPost("/api/strava/code", [](AsyncWebServerRequest* req, JsonVariant& json) {
+    // fallback: the user pastes the redirect URL (or just the code)
+    String v = json["code"] | "";
+    int i = v.indexOf("code=");
+    if (i >= 0) {
+      v = v.substring(i + 5);
+      int e = v.indexOf('&');
+      if (e >= 0) v = v.substring(0, e);
+    }
+    v.trim();
+    if (v.isEmpty() || v.length() > 100) { sendError(req, 400, "no code"); return; }
+    strava::requestExchange(v);
+    sendOk(req);
+  });
+  server.on("/strava/callback", HTTP_GET, [](AsyncWebServerRequest* req) {
+    if (req->hasParam("error") || !req->hasParam("code")) {
+      req->redirect("/?strava=denied");
+      return;
+    }
+    const String scope = req->hasParam("scope") ? req->getParam("scope")->value() : "";
+    if (scope.indexOf("activity:write") < 0) {
+      req->redirect("/?strava=scope");
+      return;
+    }
+    strava::requestExchange(req->getParam("code")->value());
+    req->redirect("/?strava=ok");
+  });
+  server.on("/api/strava/disconnect", HTTP_POST, [](AsyncWebServerRequest* req) {
+    strava::disconnect();
+    sendOk(req);
+  });
+  server.on("/api/strava/upload", HTTP_POST, [](AsyncWebServerRequest* req) {
+    String id = req->hasParam("id") ? req->getParam("id")->value() : "";
+    if (!validId(id)) { sendError(req, 400, "invalid id"); return; }
+    LittleFS.remove("/rides/" + id + ".st");
+    strava::requestUpload(id);
+    sendOk(req);
+  });
 
   // Zwift Click
   server.on("/api/click/pair", HTTP_POST, [](AsyncWebServerRequest* req) {

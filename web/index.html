@@ -84,7 +84,8 @@
 <!-- ================= RIDES ================= -->
 <section class="screen hidden" id="scr-rides">
   <header class="bar"><button class="btn" data-go="home">&lt; MENÜ</button><h1>FAHRTEN</h1></header>
-  <div class="dim small">EXPORT ALS FIT-DATEI (VIRTUELLE FAHRT). STRAVA: IN SAFARI STRAVA.COM ÖFFNEN → HOCHLADEN → DATEI. AUCH FÜR GARMIN CONNECT, INTERVALS.ICU, TRAININGPEAKS.</div>
+  <div class="status-line" id="rides-strava"></div>
+  <div class="dim small">FIT: DATEI HERUNTERLADEN (VIRTUELLE FAHRT), Z. B. FÜR GARMIN CONNECT, INTERVALS.ICU, TRAININGPEAKS. STRAVA: DIREKT HOCHLADEN (EINRICHTEN IM SETUP).</div>
   <div class="list" id="ride-list"><div class="dim">LADE ...</div></div>
 </section>
 
@@ -108,6 +109,34 @@
     <button class="btn" id="btn-click-pair">KOPPELN</button>
     <button class="btn" id="btn-click-forget">VERGESSEN</button>
   </div>
+
+  <h2>&gt; STRAVA</h2>
+  <div class="status-line" id="strava-status">---</div>
+  <div class="dim small" id="strava-help">
+    1. STRAVA.COM/SETTINGS/API ÖFFNEN UND EINE APP ANLEGEN.<br>
+    2. ALS "AUTHORIZATION CALLBACK DOMAIN" <span id="strava-domain">trainer.local</span> EINTRAGEN.<br>
+    3. CLIENT-ID UND CLIENT-SECRET HIER EINTRAGEN, SPEICHERN, DANN VERBINDEN.
+  </div>
+  <div class="grid2">
+    <label>CLIENT-ID<input id="strava-cid" type="text" inputmode="numeric" autocomplete="off"></label>
+    <label>CLIENT-SECRET<input id="strava-secret" type="password" autocomplete="off" placeholder="unverändert lassen"></label>
+  </div>
+  <label class="check"><input id="strava-auto" type="checkbox" checked> JEDE FAHRT AUTOMATISCH HOCHLADEN</label>
+  <div class="row gap">
+    <button class="btn" id="btn-strava-save">SPEICHERN</button>
+    <button class="btn" id="btn-strava-connect">MIT STRAVA VERBINDEN</button>
+    <button class="btn danger" id="btn-strava-disconnect">TRENNEN</button>
+  </div>
+  <details class="small dim">
+    <summary>WEITERLEITUNG KLAPPT NICHT?</summary>
+    FALLS STRAVA DIE ADRESSE NICHT AKZEPTIERT: CALLBACK DOMAIN AUF "localhost" SETZEN, ÜBER DEN KNOPF UNTEN VERBINDEN,
+    NACH DER FREIGABE DIE ADRESSE DER (LEEREN) SEITE KOPIEREN UND HIER EINFÜGEN.
+    <div class="row gap">
+      <button class="btn" id="btn-strava-connect-lh">VERBINDEN ÜBER LOCALHOST</button>
+    </div>
+    <label>ADRESSE / CODE<input id="strava-code" type="text" autocomplete="off" autocapitalize="none"></label>
+    <button class="btn" id="btn-strava-code">EINLÖSEN</button>
+  </details>
 
   <h2>&gt; FAHRER &amp; RAD</h2>
   <div class="grid2">
@@ -191,6 +220,7 @@
 <section class="screen hidden" id="scr-summary">
   <header class="bar"><h1>FAHRT BEENDET</h1></header>
   <pre class="summary" id="sum-text"></pre>
+  <div class="status-line" id="sum-strava"></div>
   <div class="row gap">
     <button class="btn big" id="btn-sum-fit">&gt; FIT EXPORTIEREN</button>
     <button class="btn big" id="btn-sum-home">&gt; MENÜ</button>
