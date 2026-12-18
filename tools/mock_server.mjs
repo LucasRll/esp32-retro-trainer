@@ -31,7 +31,7 @@ const ride = {
 };
 const rider = { cad: 0, power: 0, hr: 0 };
 const click = { c: 0, k: 0, pairUntil: 0 };
-const stravaMock = { cfg: 0, con: 0, cid: "", ath: "", auto: 1, busy: "", msg: "" };
+const stravaMock = { avail: 1, cfg: 0, con: 0, cid: "", ath: "", auto: 1, busy: "", msg: "" };
 const stravaRides = {};
 
 function loadRoute(id) {

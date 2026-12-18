@@ -7,7 +7,7 @@ from pathlib import Path
 from garmin_fit_sdk import Decoder, Stream
 
 root = Path(__file__).resolve().parent
-exe = Path(sys.argv[1])
+exe = Path(sys.argv[1]).resolve()
 ok = True
 for fixture, gps in [("route_gps.bin", True), ("workout.bin", False)]:
     out = Path("/tmp") / (fixture + ".fit")

@@ -1,4 +1,6 @@
 #include "strava.h"
+
+#ifndef NO_STRAVA
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <LittleFS.h>
@@ -516,7 +518,7 @@ void disconnect() {
 
 String statusJson() {
   Lock l;
-  return String("{\"cfg\":") + (!clientId.isEmpty() && !clientSecret.isEmpty() ? 1 : 0) +
+  return String("{\"avail\":1,\"cfg\":") + (!clientId.isEmpty() && !clientSecret.isEmpty() ? 1 : 0) +
          ",\"con\":" + (refreshToken.isEmpty() ? 0 : 1) + ",\"cid\":\"" + jsonEscape(clientId) + "\",\"ath\":\"" +
          jsonEscape(athlete) + "\",\"auto\":" + (autoUpload ? 1 : 0) + ",\"busy\":\"" + busyId + "\",\"msg\":\"" +
          jsonEscape(lastMessage) + "\"}";
@@ -531,3 +533,18 @@ String rideStatusJson(const String& rideId) {
 }
 
 }  // namespace strava
+
+#else  // NO_STRAVA: small boards without room for TLS
+
+namespace strava {
+void begin() {}
+void onRideSaved(const String&, uint32_t) {}
+void requestUpload(const String&) {}
+void requestExchange(const String&) {}
+bool setConfig(const String&, const String&, bool) { return false; }
+void disconnect() {}
+String statusJson() { return "{\"avail\":0}"; }
+String rideStatusJson(const String&) { return ""; }
+}  // namespace strava
+
+#endif

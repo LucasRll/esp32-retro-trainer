@@ -558,6 +558,8 @@ function stravaAuthUrl(redirectHost) {
 
 async function renderStravaSetup() {
   const s = await loadStrava();
+  const avail = !(s && s.avail === 0);
+  document.querySelectorAll(".strava-only").forEach((el) => el.classList.toggle("hidden", !avail));
   $("strava-status").textContent = stravaText(s);
   $("strava-domain").textContent = location.hostname;
   if (s) {

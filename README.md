@@ -63,7 +63,7 @@ or open *Setup → Firmware* in the web app and upload `firmware.bin`.
 Every push to `main` builds the firmware with GitHub Actions; the binaries are attached to the workflow run (artifact `firmware`) and to releases for `v*` tags:
 
 - `firmware.bin` / `firmware-full.bin` – N16R8 (16 MB)
-- `firmware-4mb.bin` / `firmware-4mb-full.bin` – generic 4 MB boards
+- `firmware-4mb.bin` / `firmware-4mb-full.bin` – generic 4 MB boards (without the direct Strava upload – no room for TLS; FIT export works)
 
 `firmware*.bin` is for OTA updates, `*-full.bin` is the complete image for a first flash at offset `0x0` (e.g. with [ESP Web Tools](https://esphome.github.io/esp-web-tools/) or `esptool.py`).
 
