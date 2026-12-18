@@ -6,6 +6,7 @@
 #include <Update.h>
 #include <WiFi.h>
 #include "commands.h"
+#include "ride_recorder.h"
 #include "ftms_client.h"
 #include "settings.h"
 #include "web_assets.h"
@@ -131,6 +132,43 @@ static void onRouteUploadBody(AsyncWebServerRequest* req, uint8_t* data, size_t 
     LittleFS.remove(path);
     g_uploadOk = LittleFS.rename("/routes/.upload.tmp", path);
   }
+}
+
+// ---------- Recorded rides (/rides/<id>.bin) ----------
+static void listRides(AsyncWebServerRequest* req) {
+  JsonDocument doc;
+  JsonArray arr = doc.to<JsonArray>();
+  File dir = LittleFS.open("/rides");
+  if (dir && dir.isDirectory()) {
+    for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+      String fname = f.name();
+      fname = fname.substring(fname.lastIndexOf('/') + 1);
+      if (!fname.endsWith(".bin")) continue;
+      RideFileHeader h;
+      const size_t size = f.size();
+      if (size < sizeof(h) || f.read(reinterpret_cast<uint8_t*>(&h), sizeof(h)) != sizeof(h)) continue;
+      if (memcmp(h.magic, "RTR1", 4) != 0) continue;
+      const size_t samples = (size - sizeof(h)) / sizeof(RideSample);
+      RideSample last;
+      memset(&last, 0, sizeof(last));
+      if (samples > 0) {
+        f.seek(sizeof(h) + (samples - 1) * sizeof(RideSample));
+        f.read(reinterpret_cast<uint8_t*>(&last), sizeof(last));
+      }
+      h.name[sizeof(h.name) - 1] = 0;
+      JsonObject o = arr.add<JsonObject>();
+      o["id"] = fname.substring(0, fname.length() - 4);
+      o["name"] = (const char*)h.name;
+      o["mode"] = h.mode;
+      o["gps"] = h.hasGps;
+      o["start"] = h.startUnix;
+      o["dur"] = last.t;
+      o["dist"] = last.distCm / 100;
+      o["n"] = samples;
+      o["size"] = size;
+    }
+  }
+  sendJson(req, doc);
 }
 
 // ---------- Settings ----------
@@ -276,6 +314,17 @@ void begin() {
     sendOk(req);
   });
 
+  // Recorded rides
+  server.on("/api/rides", HTTP_GET, listRides);
+  server.on("/api/rides", HTTP_DELETE, [](AsyncWebServerRequest* req) {
+    String id = req->hasParam("id") ? req->getParam("id")->value() : "";
+    if (!validId(id)) { sendError(req, 400, "invalid id"); return; }
+    if (recorder.active() && recorder.id() == id) { sendError(req, 409, "ride is being recorded"); return; }
+    LittleFS.remove("/rides/" + id + ".bin");
+    sendOk(req);
+  });
+  server.serveStatic("/rides/", LittleFS, "/rides/").setCacheControl("no-cache");
+
   // Zwift Click
   server.on("/api/click/pair", HTTP_POST, [](AsyncWebServerRequest* req) {
     postCommand(CmdType::ClickPair);
@@ -307,18 +356,19 @@ void begin() {
   // Ride control
   addJsonPost("/api/ride/start", [](AsyncWebServerRequest* req, JsonVariant& json) {
     const char* type = json["type"] | "";
+    const int32_t ts = json["ts"] | 0;  // browser clock, UTC seconds
     if (!strcmp(type, "free")) {
-      postCommand(CmdType::StartFree);
+      postCommand(CmdType::StartFree, ts);
     } else if (!strcmp(type, "route")) {
       String id = json["id"] | "";
       if (!validId(id)) { sendError(req, 400, "invalid route id"); return; }
-      postCommand(CmdType::StartRoute, 0, 0, id.c_str());
+      postCommand(CmdType::StartRoute, ts, 0, id.c_str());
     } else if (!strcmp(type, "workout")) {
       File f = LittleFS.open("/workout.json", "w");
       if (!f) { sendError(req, 500, "cannot store workout"); return; }
       serializeJson(json, f);
       f.close();
-      postCommand(CmdType::StartWorkout);
+      postCommand(CmdType::StartWorkout, ts);
     } else {
       sendError(req, 400, "unknown ride type");
       return;

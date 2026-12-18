@@ -33,6 +33,7 @@
     <button class="btn big" data-go="routes">&gt; ROUTEN</button>
     <button class="btn big" data-go="workouts">&gt; TRAINING</button>
     <button class="btn big" id="btn-free">&gt; FREIE FAHRT</button>
+    <button class="btn big" data-go="rides">&gt; FAHRTEN</button>
     <button class="btn big" data-go="setup">&gt; SETUP</button>
   </nav>
   <div class="foot" id="home-foot">v? · ---</div>
@@ -78,6 +79,13 @@
   <header class="bar"><button class="btn" data-go="home">&lt; MENÜ</button><h1>TRAINING</h1></header>
   <div class="dim" id="ftp-note">FTP: --- W</div>
   <div class="list" id="workout-list"></div>
+</section>
+
+<!-- ================= RIDES ================= -->
+<section class="screen hidden" id="scr-rides">
+  <header class="bar"><button class="btn" data-go="home">&lt; MENÜ</button><h1>FAHRTEN</h1></header>
+  <div class="dim small">EXPORT ALS FIT-DATEI (VIRTUELLE FAHRT). STRAVA: IN SAFARI STRAVA.COM ÖFFNEN → HOCHLADEN → DATEI. AUCH FÜR GARMIN CONNECT, INTERVALS.ICU, TRAININGPEAKS.</div>
+  <div class="list" id="ride-list"><div class="dim">LADE ...</div></div>
 </section>
 
 <!-- ================= SETUP ================= -->
@@ -183,7 +191,10 @@
 <section class="screen hidden" id="scr-summary">
   <header class="bar"><h1>FAHRT BEENDET</h1></header>
   <pre class="summary" id="sum-text"></pre>
-  <button class="btn big" id="btn-sum-home">&gt; MENÜ</button>
+  <div class="row gap">
+    <button class="btn big" id="btn-sum-fit">&gt; FIT EXPORTIEREN</button>
+    <button class="btn big" id="btn-sum-home">&gt; MENÜ</button>
+  </div>
 </section>
 
 <div id="toast" class="hidden"></div>

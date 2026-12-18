@@ -11,6 +11,7 @@ Turns an **ESP32-S3** into a standalone smart-trainer computer with **virtual sh
 - **Standard routes**: flat loop, rolling hills, alpine pass with switchbacks, wall sprints.
 - **Structured workouts** in ERG mode: warm-up, endurance, sweet spot, threshold, VO2max, pyramid, sprints, ramp test (relative to your FTP), intensity adjustable ±5 % steps.
 - **Free ride** with adjustable gradient.
+- **Ride recording and FIT export** – every ride is recorded on the ESP32 and can be downloaded as a FIT file for Strava, Garmin Connect, intervals.icu or TrainingPeaks. Always uploaded as a *virtual ride*; routes built from real GPS data include the map.
 - **Zwift Click as handlebar shifter** (Click v1, Click v2, Zwift Ride) – connected directly to the ESP32, no Zwift app needed.
 - **Retro vector 3D chase view** (wireframe terrain, glowing route, rider dot), elevation profile, minimap, HUD.
 - **Wi-Fi setup hotspot** (`Trainer-Setup`), reachable at `http://trainer.local`, firmware updates over Wi-Fi.
@@ -71,6 +72,20 @@ Every push to `main` builds the firmware with GitHub Actions; the binaries are a
 5. Pedal briefly to wake up the trainer. Close the Zwift app (a trainer accepts only one controlling app). The ESP32 connects to the first FTMS trainer it finds and remembers it. Use *Setup → Search* to pick a specific trainer.
 6. In *Setup* enter your weight, bike weight and FTP.
 
+## Ride recording & export
+
+Every ride (route, workout, free ride) is recorded at 1 Hz on the ESP32 (`/rides/<start>.bin`, ~86 KB per hour). Rides shorter than 30 s are discarded; the oldest rides are deleted automatically when storage runs low (max. 30 rides).
+
+*Menu → Rides* lists all recordings; **FIT** downloads a FIT activity file, generated in the browser. After a ride, the summary screen offers the export directly.
+
+- Sport `cycling`, sub sport `virtual_activity` → Strava shows a **Virtual Ride** and does not count it as an outdoor activity.
+- Routes created from start/destination or GPX contain GPS coordinates → the activity gets a map. Workouts, free rides and the made-up standard routes have no map.
+- Routes saved with firmware < 0.2 have no geo reference; import them again to get a map.
+
+Upload to Strava: open strava.com in Safari → *Upload* → *File* (the Strava app cannot import files).
+
+The start time comes from the browser when the ride is started (works in hotspot mode too) or from NTP.
+
 ## Zwift Click
 
 *Setup → Zwift Click → Pair*, then press a button on each Click until its LED blinks. Up to two controllers are remembered and reconnected automatically (press a button to wake a sleeping Click).
@@ -111,6 +126,7 @@ src/
   ftms_client.*      BLE FTMS client (NimBLE): scan, connect, indoor bike data, control point
   zwift_click.*      Zwift Click / Ride controllers as shifters
   ride_engine.*      virtual gears, physics, routes, workouts, status JSON
+  ride_recorder.*    1 Hz ride recording to LittleFS
   route_profile.*    stream parser for stored routes (elevation profile)
   web_server.*       REST API, WebSocket, OTA, embedded web app
   wifi_setup.*       station mode, setup hotspot + captive portal, mDNS
@@ -134,13 +150,14 @@ tools/mock_server.mjs  mock ESP32 for UI development
 | POST | `/api/ride/start` | `{"type":"free"}`, `{"type":"route","id":"…"}`, `{"type":"workout","name":"…","steps":[[sec,from%,to%],…]}` |
 | POST | `/api/ride/stop`, `/api/ride/pause` | |
 | POST | `/api/click/pair`, `/api/click/forget` | Zwift Click pairing |
+| GET/DELETE | `/api/rides[?id=]` | list / delete recorded rides; raw files at `/rides/<id>.bin` |
 | GET/POST | `/api/wifi/scan`, `/api/wifi`, `/api/wifi/reset` | Wi-Fi setup |
 | POST | `/update` | firmware upload (multipart) |
 
 Route file format (`pts` must be the last key, x/y in metres east/north, e = elevation):
 
 ```json
-{"v":1,"name":"MY ROUTE","src":"gpx","len":12345,"asc":321,"pts":[[0,0,210.5],[24.8,3.1,210.9]]}
+{"v":1,"name":"MY ROUTE","src":"gpx","len":12345,"asc":321,"lat0":52.12,"lon0":11.62,"pts":[[0,0,210.5],[24.8,3.1,210.9]]}
 ```
 
 ## UI development without hardware
@@ -156,7 +173,7 @@ npm run mock:fast     # 10x speed
 
 - Zwift Play controllers
 - Home Assistant integration via MQTT
-- FIT export of rides (Strava upload)
+- Direct Strava upload via the Strava API
 - Heart-rate strap support
 
 ## Disclaimer

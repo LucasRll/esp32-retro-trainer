@@ -3,6 +3,7 @@ import { WORKOUTS, totalSeconds, intensity, fmtDuration } from "./workouts.js";
 import { BUILTIN, prepare, routeFromPlaces, routeFromLatLon, parseGpx, serialize, slug, loopTrack, pointAt } from "./routes.js";
 import { drawProfile, drawWorkout, drawMinimap } from "./charts.js";
 import { View3D } from "./render3d.js";
+import { parseRide, buildFit, fitFileName } from "./fit.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -30,6 +31,7 @@ function show(name) {
   if (name === "routes") loadRoutes();
   if (name === "workouts") renderWorkouts();
   if (name === "setup") loadSetup();
+  if (name === "rides") loadRides();
   if (name === "home") renderHome();
 }
 
@@ -336,7 +338,7 @@ async function beginRide(startBody, ride) {
     if (!(await confirmBox("ES LÄUFT SCHON EINE FAHRT. BEENDEN UND NEU STARTEN?"))) return;
     await postJson("/api/ride/stop");
   }
-  await postJson("/api/ride/start", startBody);
+  await postJson("/api/ride/start", { ...startBody, ts: Math.floor(Date.now() / 1000) });
   state.ride = ride;
   state.shownS = 0;
   state.summaryShown = false;
@@ -494,6 +496,7 @@ document.addEventListener("keydown", (e) => {
 
 async function finishRide() {
   const st = state.status;
+  state.lastRideId = st ? st.ri : null;
   try { await postJson("/api/ride/stop"); } catch { /* ignore */ }
   const r = state.ride;
   state.ride = null;
@@ -514,6 +517,65 @@ async function finishRide() {
   show("summary");
 }
 $("btn-sum-home").addEventListener("click", () => show("home"));
+$("btn-sum-fit").addEventListener("click", () => {
+  if (state.lastRideId) exportRide(state.lastRideId);
+  else toast("KEINE AUFZEICHNUNG");
+});
+
+// ------------------------------------------------------------ recorded rides
+async function exportRide(id) {
+  try {
+    const r = await fetch(`/rides/${id}.bin`, { cache: "no-store" });
+    if (r.status === 404) throw new Error("FAHRT NICHT GEFUNDEN (KÜRZER ALS 30 S?)");
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const ride = parseRide(await r.arrayBuffer());
+    const fit = buildFit(ride, { tzOffsetSec: -new Date().getTimezoneOffset() * 60 });
+    const blob = new Blob([fit], { type: "application/vnd.ant.fit" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fitFileName(ride);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    toast(`${a.download} GESPEICHERT`);
+  } catch (e) {
+    toast(`EXPORT FEHLGESCHLAGEN: ${e.message}`, 4000);
+  }
+}
+
+async function loadRides() {
+  const list = $("ride-list");
+  let rides = [];
+  try { rides = await getJson("/api/rides"); } catch { /* offline */ }
+  if (!rides.length) {
+    list.innerHTML = '<div class="dim">NOCH KEINE FAHRTEN AUFGEZEICHNET.</div>';
+    return;
+  }
+  list.innerHTML = "";
+  const live = state.status && state.status.m !== "idle" ? state.status.ri : null;
+  for (const r of rides.sort((a, b) => (b.start || 0) - (a.start || 0) || (a.id < b.id ? 1 : -1))) {
+    const d = r.start > 1600000000 ? new Date(r.start * 1000) : null;
+    const when = d ? d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "DATUM UNBEKANNT";
+    const kind = ["", "FREI", "ROUTE", "TRAINING"][r.mode] || "";
+    const el = document.createElement("div");
+    el.className = "item";
+    const recording = r.id === live;
+    el.innerHTML = `<div class="t">${esc(r.name || kind)}</div>
+      <div class="acts">${recording ? '<span class="dim">LÄUFT</span>' : '<button class="btn" data-a="fit">FIT</button><button class="btn danger" data-a="del">X</button>'}</div>
+      <div class="s">${when} · ${fmtTime(r.dur)} · ${(r.dist / 1000).toFixed(1)} KM · ${kind}${r.gps ? " · MIT KARTE" : ""}</div>`;
+    if (!recording) {
+      el.querySelector('[data-a="fit"]').onclick = () => exportRide(r.id);
+      el.querySelector('[data-a="del"]').onclick = async () => {
+        if (!(await confirmBox(`FAHRT VOM ${when} LÖSCHEN?`))) return;
+        try { await del(`/api/rides?id=${encodeURIComponent(r.id)}`); } catch (e) { toast(e.message); }
+        loadRides();
+      };
+    }
+    list.appendChild(el);
+  }
+}
 
 // Keep the iPad screen on while riding. Wake Lock needs HTTPS, so fall
 // back to a tiny looping muted video (works over plain http on iOS).

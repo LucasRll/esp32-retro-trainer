@@ -55,7 +55,12 @@ export function pointAt(route, s) {
 export function serialize(route) {
   // "pts" must be the last key (the ESP32 stream-parses it).
   const pts = route.pts.map((q) => `[${q[0].toFixed(1)},${q[1].toFixed(1)},${q[2].toFixed(1)}]`).join(",");
-  const head = JSON.stringify({ v: 1, name: route.name, src: route.src || "", len: Math.round(route.len), asc: Math.round(route.asc) });
+  const meta = { v: 1, name: route.name, src: route.src || "", len: Math.round(route.len), asc: Math.round(route.asc) };
+  if (Number.isFinite(route.lat0) && Number.isFinite(route.lon0)) {
+    meta.lat0 = +route.lat0.toFixed(7);
+    meta.lon0 = +route.lon0.toFixed(7);
+  }
+  const head = JSON.stringify(meta);
   return `${head.slice(0, -1)},"pts":[${pts}]}`;
 }
 
@@ -107,6 +112,8 @@ function project(latlon) {
   const kx = Math.cos(lat0) * Math.PI / 180 * R_EARTH;
   const ky = Math.PI / 180 * R_EARTH;
   return {
+    lat0: la0,
+    lon0,
     toXY: (p) => [(p.lon - lon0) * kx, (p.lat - la0) * ky],
     toLatLon: (x, y) => ({ lat: la0 + y / ky, lon: lon0 + x / kx }),
   };
@@ -172,7 +179,7 @@ export async function routeFromLatLon(latlon, name, src, log) {
     pts.forEach((p, i) => { p[2] = ele[i]; });
   }
   smoothElevation(pts, 120, spacing);
-  return prepare({ name, src, pts });
+  return prepare({ name, src, pts, lat0: proj.lat0, lon0: proj.lon0 });
 }
 
 // ---------------------------------------------------------- start / destination

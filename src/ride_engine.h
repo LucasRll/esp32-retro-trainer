@@ -40,6 +40,8 @@ class RideEngine {
 
   bool active() const { return mode_ != RideMode::Idle; }
   void setError(const String& e) { lastError_ = e; errorCount_++; }
+  // UTC start time for the recording (sent by the browser; 0 = use NTP time)
+  void setStartTime(uint32_t unixSeconds) { startUnix_ = unixSeconds; }
   String statusJson();
 
  private:
@@ -48,6 +50,8 @@ class RideEngine {
   float speedFromPower(float watts) const;
   void sendTarget(float watts, float dt);
   void resetCounters();
+  void startRecording(uint8_t mode, bool hasGps);
+  void recordSample(float dt);
 
   RideMode mode_ = RideMode::Idle;
   bool paused_ = false;
@@ -84,6 +88,12 @@ class RideEngine {
   size_t stepIndex_ = 0;
   float stepElapsed_ = 0;
   int bias_ = 0;  // in 5 % steps
+
+  // recording
+  uint32_t startUnix_ = 0;
+  float recAcc_ = 0;
+  float virtualElev_ = 0;  // free ride: elevation from the chosen gradient
+  uint16_t lastPowerShown_ = 0;
 
   String lastError_;
   uint16_t errorCount_ = 0;

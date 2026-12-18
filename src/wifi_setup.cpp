@@ -46,6 +46,7 @@ void begin() {
   Serial.println();
   if (WiFi.status() == WL_CONNECTED) {
     WiFi.setSleep(false);  // lower latency for the WebSocket
+    configTime(0, 0, "pool.ntp.org", "time.google.com");  // UTC for ride recordings
     Serial.printf("[WiFi] connected, IP %s\n", WiFi.localIP().toString().c_str());
   } else {
     Serial.println("[WiFi] failed, starting hotspot");

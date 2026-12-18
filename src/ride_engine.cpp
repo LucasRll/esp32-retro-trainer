@@ -5,6 +5,8 @@
 #include "ftms_client.h"
 #include "settings.h"
 #include "zwift_click.h"
+#include "ride_recorder.h"
+#include <time.h>
 
 RideEngine ride;
 
@@ -87,6 +89,43 @@ void RideEngine::resetCounters() {
   bias_ = 0;
   gear_ = settings.startGear;
   lastTickMs_ = millis();
+  recAcc_ = 0;
+  virtualElev_ = 0;
+}
+
+void RideEngine::startRecording(uint8_t mode, bool hasGps) {
+  uint32_t ts = startUnix_;
+  if (ts < 1600000000UL) {
+    time_t now = time(nullptr);
+    ts = now > 1600000000 ? (uint32_t)now : 0;
+  }
+  startUnix_ = 0;
+  String name = mode == 3 ? workoutName_ : (mode == 2 ? route_.name() : String("FREIE FAHRT"));
+  recorder.start(name, mode, hasGps, ts);
+}
+
+void RideEngine::recordSample(float dt) {
+  recAcc_ += dt;
+  if (recAcc_ < 1.0f) return;
+  recAcc_ -= 1.0f;
+  if (recAcc_ > 1.0f) recAcc_ = 0;
+
+  RideSample s;
+  s.t = recorder.secondsSinceStart();
+  s.lat = s.lon = RideRecorder::NO_POS;
+  double lat, lon;
+  if (mode_ == RideMode::Route && route_.positionAt(distance_, lat, lon)) {
+    s.lat = (int32_t)llround(lat * (2147483648.0 / 180.0));
+    s.lon = (int32_t)llround(lon * (2147483648.0 / 180.0));
+  }
+  s.distCm = (uint32_t)(distance_ * 100.0f);
+  s.power = (uint16_t)max<int>(0, power_);
+  s.speedMmS = (uint16_t)min(65000.0f, speed_ * 1000.0f);
+  float alt = mode_ == RideMode::Route ? route_.elevationAt(distance_) : (mode_ == RideMode::Free ? virtualElev_ : 0);
+  s.altDm = (int16_t)constrain(lroundf(alt * 10.0f), -32000L, 32000L);
+  s.cadence = (uint8_t)min(255.0f, cadence_);
+  s.heartRate = heartRate_;
+  recorder.add(s);
 }
 
 bool RideEngine::startFree(String&) {
@@ -95,6 +134,7 @@ bool RideEngine::startFree(String&) {
   routeId_ = "";
   route_.clear();
   mode_ = RideMode::Free;
+  startRecording(1, false);
   return true;
 }
 
@@ -107,6 +147,7 @@ bool RideEngine::startRoute(const String& routeId, String& err) {
   resetCounters();
   routeId_ = routeId;
   mode_ = RideMode::Route;
+  startRecording(2, route_.hasGeo());
   return true;
 }
 
@@ -134,10 +175,12 @@ bool RideEngine::startWorkout(const String& path, String& err) {
   steps_ = steps;
   workoutName_ = doc["name"] | "Training";
   mode_ = RideMode::Workout;
+  startRecording(3, false);
   return true;
 }
 
 void RideEngine::stop() {
+  recorder.finish();
   mode_ = RideMode::Idle;
   paused_ = false;
   if (trainer.ready() && trainer.supportsPower()) trainer.setTargetPower(0);
@@ -215,6 +258,7 @@ void RideEngine::tick() {
     }
     if (stepIndex_ >= steps_.size()) {
       finished_ = true;
+      recorder.finish();
       stepIndex_ = steps_.size();
       if (trainer.ready() && trainer.supportsPower()) trainer.setTargetPower(0);
       return;
@@ -243,6 +287,7 @@ void RideEngine::tick() {
   }
 
   distance_ += speed_ * dt;
+  if (mode_ == RideMode::Free) virtualElev_ += speed_ * dt * grade_ / 100.0f;
   const bool moving = speed_ > 0.3f || cadence_ > 5;
   if (moving) {
     elapsed_ += dt;
@@ -253,6 +298,8 @@ void RideEngine::tick() {
     if (distance_ >= route_.length()) {
       distance_ = route_.length();
       finished_ = true;
+      recordSample(1.0f);
+      recorder.finish();
       speed_ = 0;
       if (trainer.ready() && trainer.supportsPower()) trainer.setTargetPower(0);
       return;
@@ -263,6 +310,7 @@ void RideEngine::tick() {
   }
 
   sendTarget(target, dt);
+  recordSample(dt);
 }
 
 String RideEngine::statusJson() {
@@ -288,6 +336,8 @@ String RideEngine::statusJson() {
   s += buf;
   s += "\"rid\":\"";
   s += routeId_;
+  s += "\",\"ri\":\"";
+  s += recorder.id();
   s += "\",\"rn\":\"";
   appendEscaped(s, mode_ == RideMode::Workout ? workoutName_ : route_.name());
   snprintf(buf, sizeof(buf), "\",\"rl\":%.0f,\"en\":%u,\"err\":\"", route_.length(), errorCount_);

@@ -31,12 +31,15 @@ static void handleCommand(const Command& c) {
     case CmdType::Pause: ride.togglePause(); break;
     case CmdType::Stop: ride.stop(); break;
     case CmdType::StartFree:
+      ride.setStartTime((uint32_t)c.i);
       if (!ride.startFree(err)) ride.setError(err);
       break;
     case CmdType::StartRoute:
+      ride.setStartTime((uint32_t)c.i);
       if (!ride.startRoute(String(c.s), err)) ride.setError(err);
       break;
     case CmdType::StartWorkout:
+      ride.setStartTime((uint32_t)c.i);
       if (!ride.startWorkout("/workout.json", err)) ride.setError(err);
       break;
     case CmdType::TrainerScan: trainer.startScan(8); break;
@@ -67,6 +70,7 @@ void setup() {
   settings.load();
   if (!LittleFS.begin(true)) Serial.println("[FS] LittleFS mount failed");
   if (!LittleFS.exists("/routes")) LittleFS.mkdir("/routes");
+  if (!LittleFS.exists("/rides")) LittleFS.mkdir("/rides");
 
   commandsBegin();
   wifi_setup::begin();
