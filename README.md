@@ -34,40 +34,34 @@ If a trainer does not support ERG but supports FTMS simulation, the firmware fal
 
 - ESP32-S3 dev board. Default build: **ESP32-S3 N16R8** (16 MB flash, 8 MB PSRAM). For other boards with ≥ 4 MB flash use the `esp32s3-4mb` environment.
 - A FTMS smart trainer (Van Rysel D500, also most Wahoo, Elite, Tacx, JetBlack, … trainers)
-- USB-C cable for the first flash
+- USB-C cable for the first flash and a computer with Chrome or Edge
 
-## Build & flash
+## Flash the firmware
 
-Requirements: [VS Code](https://code.visualstudio.com/) with the [PlatformIO](https://platformio.org/) extension (or the `pio` CLI).
+No toolchain needed – the firmware is flashed from the browser with Espressif's official web flasher [esptool-js](https://espressif.github.io/esptool-js/) (Chrome or Edge on a computer; Safari does not support Web Serial).
 
-```bash
-git clone https://github.com/LucasRll/esp32-retro-trainer.git
-cd esp32-retro-trainer
-pio run -e esp32s3 -t upload      # first flash over USB (N16R8)
-# pio run -e esp32s3-4mb -t upload  # other ESP32-S3 boards
-pio device monitor                # optional serial log (115200 baud)
-```
+1. **Download the firmware:** open the latest successful run under [Actions](https://github.com/LucasRll/esp32-retro-trainer/actions) (or a release) and download the artifact **firmware**. Unzip it:
+   - `firmware-full.bin` – complete image for flashing over USB
+   - `firmware.bin` – app only, for updates over Wi-Fi
 
-If the board is not detected: hold **BOOT**, press **RESET**, release **BOOT**, then upload again.
+   For boards with 4 MB flash use the artifact **firmware-4mb** instead.
+2. **Connect the board:** plug the ESP32-S3 in via USB, open [espressif.github.io/esptool-js](https://espressif.github.io/esptool-js/), choose baud rate 921600 and click *Connect*. If the board is not detected: hold **BOOT**, press **RESET**, release **BOOT** and connect again.
+3. **First flash only:** click *Erase Flash* (the partition layout is new). Skip this for later flashes, otherwise the Wi-Fi settings, routes and rides are erased.
+4. **Flash:** set *Flash Address* to `0x0`, select `firmware-full.bin`, click *Program*.
+5. Press **RESET**. To see the log, open the *Console* tab of esptool-js (115200 baud) and press RESET again.
 
-The web app in `web/` is gzip-embedded into the firmware automatically at build time (`scripts/embed_web.py`), so a single upload is enough.
+**Updates over Wi-Fi** (after the first flash): open *Setup → Firmware* in the web app and upload `firmware.bin`. Changing the partition layout always needs a flash over USB.
 
-**Updates over Wi-Fi** (after the first flash):
-
-```bash
-pio run -e esp32s3-ota -t upload  # uploads to trainer.local
-```
-
-or open *Setup → Firmware* in the web app and upload `firmware.bin`.
-
-Every push to `main` builds the firmware with GitHub Actions; the binaries are attached to the workflow run (artifact `firmware`) and to releases for `v*` tags:
+Every push to `main` builds the firmware with GitHub Actions; the binaries are attached to the workflow run and to releases for `v*` tags:
 
 - `firmware.bin` / `firmware-full.bin` – N16R8 (16 MB)
 - `firmware-4mb.bin` / `firmware-4mb-full.bin` – generic 4 MB boards (without the direct Strava upload – no room for TLS; FIT export works)
 
-`firmware*.bin` is for OTA updates, `*-full.bin` is the complete image for a first flash at offset `0x0` (e.g. with [ESP Web Tools](https://esphome.github.io/esp-web-tools/) or `esptool.py`).
-
 **Partition layout (N16R8):** two 4 MB app slots for OTA updates and ~7.9 MB LittleFS for routes and up to 100 recorded rides (`partitions_16MB.csv`). Changing the partition layout requires one flash over USB; OTA cannot change it, and stored routes/rides are lost when switching.
+
+### Building it yourself (optional)
+
+For development you can build with [PlatformIO](https://platformio.org/) (`pio run -e esp32s3`, `-t upload` to flash over USB, environment `esp32s3-ota` to upload to `trainer.local`). The web app in `web/` is gzip-embedded into the firmware at build time (`scripts/embed_web.py`). On recent macOS versions the PlatformIO toolchain installation may be stopped by the "Malicious script blocked" protection; the browser flasher above avoids installing a toolchain.
 
 ## First start
 
