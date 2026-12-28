@@ -10,5 +10,7 @@ namespace wifi_setup {
 void begin();
 void loop();
 bool apMode();
+String lastError();   // reason of the last failed connect ("" = none)
+int lastErrorCode();
 String ip();
 }  // namespace wifi_setup

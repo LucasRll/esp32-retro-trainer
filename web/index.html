@@ -154,13 +154,17 @@
   <h2>&gt; WLAN</h2>
   <div id="wifi-box">
     <div class="status-line" id="wifi-status">---</div>
+    <div class="status-line warn hidden" id="wifi-error"></div>
     <div class="row gap">
       <button class="btn" id="btn-wifi-scan">NETZE SUCHEN</button>
     </div>
     <div class="list" id="wifi-list"></div>
     <label>NETZWERK (SSID)<input id="in-ssid" type="text" autocomplete="off" autocapitalize="none"></label>
     <label>PASSWORT<input id="in-pass" type="password" autocomplete="off"></label>
-    <button class="btn" id="btn-wifi-save">VERBINDEN &amp; NEUSTART</button>
+    <div class="row gap">
+      <button class="btn" id="btn-wifi-save">VERBINDEN &amp; NEUSTART</button>
+      <button class="btn hidden" id="btn-wifi-retry">ERNEUT VERSUCHEN</button>
+    </div>
   </div>
 
   <h2>&gt; FIRMWARE</h2>

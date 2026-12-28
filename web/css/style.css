@@ -54,6 +54,7 @@ h2 { font-size: 24px; font-weight: normal; margin: 22px 0 8px; color: var(--g); 
 label.check { display: flex; align-items: center; gap: 10px; color: var(--g); }
 label.check input { width: 22px; height: 22px; accent-color: var(--g); }
 details summary { cursor: pointer; margin: 8px 0; }
+.status-line.warn { color: var(--g); border: 2px dashed var(--g); padding: 6px 10px; text-shadow: var(--glow); }
 .status-line { color: var(--g2); text-shadow: none; margin: 6px 0; min-height: 1.25em; }
 .foot { margin-top: 26px; color: var(--g3); text-shadow: none; font-size: 18px; text-align: center; }
 

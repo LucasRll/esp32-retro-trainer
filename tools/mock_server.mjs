@@ -213,7 +213,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
   try {
-    if (p === "/api/info") return json(res, { version: "0.1.0-mock", ip: "127.0.0.1", ap: false, host: "trainer", ssid: "Heimnetz", rssi: -55, heap: 180000, fsUsed: 40960, fsTotal: 1441792 });
+    if (p === "/api/info") return json(res, { version: "0.1.0-mock", ip: process.env.MOCK_AP ? "192.168.4.1" : "127.0.0.1", ap: !!process.env.MOCK_AP, wifiErr: process.env.MOCK_AP ? "Anmeldung abgelehnt - Passwort falsch oder Router auf \"nur WPA3\"? · Netz gefunden: Kanal 6, -58 dBm, WPA2/WPA3" : "", host: "trainer", ssid: "Heimnetz", rssi: -55, heap: 180000, fsUsed: 40960, fsTotal: 1441792 });
     if (p === "/api/status") return json(res, status());
     if (p === "/api/settings" && req.method === "GET") return json(res, settings);
     if (p === "/api/settings") { Object.assign(settings, JSON.parse(await body(req))); return json(res, { ok: true }); }

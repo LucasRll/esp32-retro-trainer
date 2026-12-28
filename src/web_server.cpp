@@ -240,6 +240,8 @@ static void postWifi(AsyncWebServerRequest* req, JsonVariant& json) {
   const char* ssid = json["ssid"] | "";
   const char* pass = json["pass"] | "";
   if (!*ssid) { sendError(req, 400, "ssid missing"); return; }
+  const size_t pl = strlen(pass);
+  if (pl > 0 && (pl < 8 || pl > 63)) { sendError(req, 400, "password must have 8-63 characters"); return; }
   settings.saveWifi(ssid, pass);
   sendOk(req);
   postCommand(CmdType::Reboot);
@@ -278,6 +280,8 @@ void begin() {
     d["ap"] = wifi_setup::apMode();
     d["host"] = settings.hostname;
     d["ssid"] = settings.wifiSsid;
+    d["wifiErr"] = wifi_setup::lastError();
+    d["wifiErrCode"] = wifi_setup::lastErrorCode();
     d["rssi"] = WiFi.RSSI();
     d["heap"] = ESP.getFreeHeap();
     d["psram"] = ESP.getPsramSize();

@@ -756,7 +756,12 @@ async function loadSetup() {
   try { state.info = await getJson("/api/info"); } catch { /* offline */ }
   const i = state.info;
   if (i) {
-    $("wifi-status").textContent = i.ap ? `HOTSPOT AKTIV (${i.ip}) - BITTE HEIMNETZ EINTRAGEN` : `VERBUNDEN MIT ${i.ssid} · ${i.ip} · ${i.rssi} DBM`;
+    $("wifi-status").textContent = i.ap
+      ? (i.ssid ? `HOTSPOT AKTIV (${i.ip}) - VERBINDUNG MIT "${i.ssid}" FEHLGESCHLAGEN` : `HOTSPOT AKTIV (${i.ip}) - BITTE HEIMNETZ EINTRAGEN`)
+      : `VERBUNDEN MIT ${i.ssid} · ${i.ip} · ${i.rssi} DBM`;
+    $("wifi-error").textContent = i.wifiErr ? `GRUND: ${i.wifiErr.toUpperCase()}` : "";
+    $("wifi-error").classList.toggle("hidden", !(i.ap && i.wifiErr));
+    $("btn-wifi-retry").classList.toggle("hidden", !(i.ap && i.ssid));
     const mb = (b) => Math.round((b || 0) / 1048576);
     $("fw-info").textContent = `VERSION ${i.version} · FLASH ${mb(i.flash)} MB · PSRAM ${mb(i.psram)} MB · SPEICHER ${Math.round(i.fsUsed / 1024)}/${Math.round(i.fsTotal / 1024)} KB`;
     if (i.ssid) $("in-ssid").value = i.ssid;
@@ -847,9 +852,16 @@ $("btn-wifi-scan").addEventListener("click", async () => {
   list.innerHTML = '<div class="dim">KEINE NETZE GEFUNDEN</div>';
 });
 
+$("btn-wifi-retry").addEventListener("click", async () => {
+  await postJson("/api/reboot").catch(() => {});
+  toast("NEUSTART - VERBINDET SICH NEU. KLAPPT ES NICHT, ERSCHEINT DER HOTSPOT IN CA. 30 S WIEDER.", 8000);
+});
+
 $("btn-wifi-save").addEventListener("click", async () => {
   const ssid = $("in-ssid").value.trim();
-  if (!ssid) { toast("SSID EINGEBEN"); return; }
+  if (!ssid.trim()) { toast("SSID EINGEBEN"); return; }
+  const pl = $("in-pass").value.length;
+  if (pl > 0 && pl < 8) { toast("WLAN-PASSWÖRTER HABEN MINDESTENS 8 ZEICHEN"); return; }
   if (!(await confirmBox(`MIT "${ssid}" VERBINDEN UND NEU STARTEN? DANACH ERREICHBAR UNTER http://trainer.local`))) return;
   try {
     await postJson("/api/wifi", { ssid, pass: $("in-pass").value });
@@ -889,7 +901,13 @@ $("fw-file").addEventListener("change", (ev) => {
   await loadSettings();
   renderHome();
   if (state.info && state.info.ap) {
-    toast("HOTSPOT-MODUS: BITTE IM SETUP DAS WLAN EINTRAGEN", 6000);
+    if (state.info.ssid && state.info.wifiErr) {
+      show("setup");
+      toast("WLAN-VERBINDUNG FEHLGESCHLAGEN - GRUND SIEHE UNTEN", 5000);
+      setTimeout(() => $("wifi-box").scrollIntoView({ behavior: "smooth" }), 600);
+    } else {
+      toast("HOTSPOT-MODUS: BITTE IM SETUP DAS WLAN EINTRAGEN", 6000);
+    }
   }
   // back from the Strava authorization page
   const sp = new URLSearchParams(location.search).get("strava");
