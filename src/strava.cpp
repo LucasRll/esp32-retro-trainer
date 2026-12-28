@@ -60,7 +60,7 @@ void setMessage(const String& m) {
 
 void loadConfig() {
   Preferences p;
-  p.begin(NS, true);
+  p.begin(NS, false);  // read-write: creates the namespace on first boot
   Lock l;
   clientId = p.getString("cid", "");
   clientSecret = p.getString("sec", "");

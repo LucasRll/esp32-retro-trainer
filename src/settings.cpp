@@ -7,7 +7,7 @@ static const char* NS = "trainer";
 
 void Settings::load() {
   Preferences p;
-  p.begin(NS, true);
+  p.begin(NS, false);  // read-write: creates the namespace on first boot
   riderKg = p.getFloat("rider", riderKg);
   bikeKg = p.getFloat("bike", bikeKg);
   ftp = p.getUShort("ftp", ftp);
