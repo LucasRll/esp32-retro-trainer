@@ -40,11 +40,11 @@ If a trainer does not support ERG but supports FTMS simulation, the firmware fal
 
 No toolchain needed – the firmware is flashed from the browser with Espressif's official web flasher [esptool-js](https://espressif.github.io/esptool-js/) (Chrome or Edge on a computer; Safari does not support Web Serial).
 
-1. **Download the firmware:** open the latest successful run under [Actions](https://github.com/LucasRll/esp32-retro-trainer/actions) (or a release) and download the artifact **firmware**. Unzip it:
+1. **Download the firmware** from the latest [release](https://github.com/LucasRll/esp32-retro-trainer/releases/latest):
    - `firmware-full.bin` – complete image for flashing over USB
    - `firmware.bin` – app only, for updates over Wi-Fi
 
-   For boards with 4 MB flash use the artifact **firmware-4mb** instead.
+   For boards with 4 MB flash use `firmware-4mb-full.bin` / `firmware-4mb.bin`. Builds of every commit are also available as artifacts under [Actions](https://github.com/LucasRll/esp32-retro-trainer/actions).
 2. **Connect the board:** plug the ESP32-S3 in via USB, open [espressif.github.io/esptool-js](https://espressif.github.io/esptool-js/), choose baud rate 921600 and click *Connect*. If the board is not detected: hold **BOOT**, press **RESET**, release **BOOT** and connect again.
 3. **First flash only:** click *Erase Flash* (the partition layout is new). Skip this for later flashes, otherwise the Wi-Fi settings, routes and rides are erased.
 4. **Flash:** set *Flash Address* to `0x0`, select `firmware-full.bin`, click *Program*.
@@ -52,7 +52,7 @@ No toolchain needed – the firmware is flashed from the browser with Espressif'
 
 **Updates over Wi-Fi** (after the first flash): open *Setup → Firmware* in the web app and upload `firmware.bin`. Changing the partition layout always needs a flash over USB.
 
-Every push to `main` builds the firmware with GitHub Actions; the binaries are attached to the workflow run and to releases for `v*` tags:
+Every push to `main` builds the firmware with GitHub Actions and attaches the binaries to the workflow run. When `FW_VERSION` in `platformio.ini` is raised, the workflow also publishes a release `v<version>` with these files:
 
 - `firmware.bin` / `firmware-full.bin` – N16R8 (16 MB)
 - `firmware-4mb.bin` / `firmware-4mb-full.bin` – generic 4 MB boards (without the direct Strava upload – no room for TLS; FIT export works)
